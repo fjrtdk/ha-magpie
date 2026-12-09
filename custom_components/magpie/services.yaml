@@ -1,0 +1,89 @@
+suggest_automations:
+  name: Suggest automations
+  description: >-
+    Ask the Magpie chat model for a Home Assistant automation that fits the
+    current state of your home. The generated YAML is returned to the caller and
+    can optionally be published as a persistent notification.
+  fields:
+    prompt:
+      name: Instruction
+      description: >-
+        What the automation should do. Leave empty to let Magpie pick something
+        useful.
+      required: false
+      example: Turn the hallway light on when the front door opens after sunset
+      selector:
+        text:
+          multiline: true
+    notify:
+      name: Send notification
+      description: Publish the generated automation as a persistent notification.
+      required: false
+      default: false
+      selector:
+        boolean:
+    max_entities:
+      name: Maximum entities
+      description: >-
+        How many entities to include in the home summary that is sent to the
+        model.
+      required: false
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box
+          unit_of_measurement: entities
+
+analyze_camera:
+  name: Analyze camera
+  description: >-
+    Send the current snapshot of a camera to the Magpie vision model and return
+    its description of the image.
+  target:
+    entity:
+      domain: camera
+  fields:
+    prompt:
+      name: Question
+      description: What to ask the vision model about the snapshot.
+      required: false
+      example: Is there a person in the driveway?
+      selector:
+        text:
+          multiline: true
+
+generate_image:
+  name: Generate image
+  description: >-
+    Generate an image with the Magpie image model. The result is exposed on the
+    "Latest generated image" image entity and written to the config folder.
+  fields:
+    prompt:
+      name: Prompt
+      description: Description of the image to generate.
+      required: true
+      example: A watercolour of a lighthouse at sunset
+      selector:
+        text:
+          multiline: true
+    size:
+      name: Size
+      description: Optional image size in WIDTHxHEIGHT form.
+      required: false
+      example: 1024x1024
+      selector:
+        text:
+
+generate_embedding:
+  name: Generate embedding
+  description: Create an embedding vector for a piece of text.
+  fields:
+    text:
+      name: Text
+      description: The text to embed.
+      required: true
+      selector:
+        text:
+          multiline: true

@@ -1,0 +1,35 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ha-magpie"
+version = "0.1.0"
+description = "Home Assistant integration for Magpie AI gateway"
+authors = [{name = "fjrt"}]
+requires-python = ">=3.13"
+
+[project.optional-dependencies]
+# Test-only dependencies. The integration itself has no requirements
+# (manifest.json "requirements": []), but importing the HA components it
+# builds on pulls these in, and they are not dependencies of the
+# homeassistant wheel.
+test = [
+  "pytest-homeassistant-custom-component",
+  "ruff",
+  # homeassistant.components.tts -> mutagen, ha-ffmpeg
+  "mutagen",
+  "ha-ffmpeg",
+  # homeassistant.components.ai_task -> camera -> turbojpeg
+  "PyTurboJPEG==1.8.0",
+  # homeassistant.components.conversation default agent -> hassil fuzzy
+  "hassil==3.5.0",
+  "home-assistant-intents==2026.1.28",
+]

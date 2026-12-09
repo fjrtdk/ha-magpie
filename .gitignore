@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+.idea/
+.DS_Store
+.hassfest/
+.hassfest-run/
+translations_parts/

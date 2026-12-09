@@ -1,0 +1,169 @@
+rules:
+  action-exceptions:
+    status: done
+    comment: >-
+      The Magpie services raise ServiceValidationError for bad input and
+      HomeAssistantError for gateway failures.
+  action-setup:
+    status: done
+    comment: >-
+      async_setup registers the domain services once, with literal service
+      names so hassfest can see them; async_setup_entry re-registers
+      idempotently as a safety net.
+  appropriate-polling:
+    status: done
+    comment: >-
+      A single DataUpdateCoordinator polls the gateway every 60 s by default
+      (configurable) and refreshes the model catalog only every 10 min.
+  async-dependency:
+    status: done
+    comment: aiohttp through async_get_clientsession; no blocking I/O on the loop.
+  brands:
+    status: todo
+    comment: No brand images have been submitted to home-assistant/brands yet.
+  common-modules:
+    status: done
+    comment: One coordinator in coordinator.py and one entity base in entity.py.
+  config-entry-unloading:
+    status: done
+    comment: async_unload_entry unloads the platforms and drops the services.
+  config-flow:
+    status: todo
+    comment: >-
+      config_flow.py exists but is not yet covered by the quality review for
+      this phase.
+  config-flow-test-coverage:
+    status: todo
+    comment: The config flow tests are still being stabilised.
+  dependency-transparency:
+    status: done
+    comment: manifest.json declares no requirements; everything ships with HA core.
+  devices:
+    status: done
+    comment: All entities hang off one "Magpie Gateway" device.
+  diagnostics:
+    status: done
+    comment: >-
+      diagnostics.py redacts the api key and account emails and reports gateway,
+      model and quota state.
+  discovery:
+    status: exempt
+    comment: The gateway address is configured by the user; there is nothing to discover.
+  discovery-update-info:
+    status: exempt
+    comment: No discovery, so there is no discovery information to update.
+  docs-actions:
+    status: todo
+    comment: The four services are described in services.yaml but not in user docs.
+  docs-data-update:
+    status: todo
+    comment: No user documentation site yet.
+  docs-examples:
+    status: todo
+    comment: No user documentation site yet.
+  docs-high-level-description:
+    status: todo
+    comment: No user documentation site yet.
+  docs-installation-instructions:
+    status: todo
+    comment: No user documentation site yet.
+  docs-known-limitations:
+    status: todo
+    comment: No user documentation site yet.
+  docs-removal-instructions:
+    status: todo
+    comment: No user documentation site yet.
+  docs-supported-devices:
+    status: todo
+    comment: No user documentation site yet.
+  docs-supported-functions:
+    status: todo
+    comment: No user documentation site yet.
+  docs-troubleshooting:
+    status: todo
+    comment: No user documentation site yet.
+  docs-use-cases:
+    status: todo
+    comment: No user documentation site yet.
+  dynamic-devices:
+    status: exempt
+    comment: One gateway device per config entry, created at setup.
+  entity-category:
+    status: done
+    comment: >-
+      Latency, model counts and the reload button carry an entity category so
+      they stay out of the default dashboard.
+  entity-device-class:
+    status: todo
+    comment: The sensor platform has no device classes assigned yet.
+  entity-disabled-by-default:
+    status: todo
+    comment: Diagnostic sensors are enabled by default; some should be disabled.
+  entity-event-setup:
+    status: done
+    comment: The image entity subscribes to the dispatcher in async_added_to_hass.
+  entity-translations:
+    status: done
+    comment: >-
+      Every entity sets a translation_key and its name lives under entity.<platform>
+      in strings.json. Dynamically created quota and rate-limit sensors are named
+      from the gateway payload, which cannot be translated.
+  entity-unavailable:
+    status: done
+    comment: Entities report unavailable when the coordinator update fails.
+  entity-unique-id:
+    status: done
+    comment: unique_id is f"{entry_id}_{platform}_{key}" for every entity.
+  exception-translations:
+    status: todo
+    comment: Exceptions use plain English messages, not translation keys.
+  has-entity-name:
+    status: done
+    comment: MagpieEntity sets _attr_has_entity_name = True.
+  icon-translations:
+    status: todo
+    comment: Icons are not translated yet.
+  inject-websession:
+    status: done
+    comment: The client uses async_get_clientsession(hass).
+  integration-owner:
+    status: done
+    comment: codeowners is set in manifest.json.
+  log-when-unavailable:
+    status: done
+    comment: The coordinator logs the failure once and again when the gateway returns.
+  parallel-updates:
+    status: done
+    comment: Platforms set PARALLEL_UPDATES (0 for the push-only platforms).
+  reauthentication-flow:
+    status: todo
+    comment: No reauth flow yet; a rejected key surfaces as ConfigEntryAuthFailed.
+  reconfiguration-flow:
+    status: todo
+    comment: No reconfigure flow yet; settings are changed through the options flow.
+  repair-issues:
+    status: todo
+    comment: Gateway or model problems are logged, not raised as repair issues.
+  runtime-data:
+    status: done
+    comment: The coordinator is stored in entry.runtime_data.
+  stale-devices:
+    status: done
+    comment: The single device is removed together with the config entry.
+  strict-typing:
+    status: todo
+    comment: mypy strict is not configured for this repository yet.
+  test-before-configure:
+    status: todo
+    comment: Depends on the config flow work that is still in progress.
+  test-before-setup:
+    status: done
+    comment: async_setup_entry calls /api/hello and raises ConfigEntryNotReady.
+  test-coverage:
+    status: todo
+    comment: >-
+      Tests exist for the client, coordinator, services, image, diagnostics and
+      button, but coverage is below 95%.
+  unique-config-entry:
+    status: todo
+    comment: Duplicate-entry prevention is part of the config flow work in progress.

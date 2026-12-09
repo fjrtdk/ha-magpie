@@ -1,0 +1,200 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Magpie",
+        "description": "Point Home Assistant at a Magpie gateway. The API key is only needed when the gateway serves the LAN.",
+        "data": {
+          "url": "Gateway URL",
+          "api_key": "API key (optional)"
+        },
+        "data_description": {
+          "url": "For example http://127.0.0.1:3425 — the address that answers /api/hello.",
+          "api_key": "Leave empty on loopback. Required when the gateway runs in LAN/gateway mode."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate with Magpie",
+        "description": "The gateway at {url} rejected the stored API key. Enter a valid key to keep this integration running.",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "Leave empty if the gateway no longer requires a key."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the Magpie gateway. Check the URL and that the gateway is running.",
+      "invalid_auth": "The gateway rejected the API key.",
+      "unknown": "Unexpected error while contacting the gateway. Check the Home Assistant log.",
+      "invalid_response": "Something answered at that URL, but it is not a working Magpie gateway."
+    },
+    "abort": {
+      "already_configured": "This Magpie gateway is already configured.",
+      "invalid_response": "That address does not answer as a Magpie gateway: /api/hello did not identify itself as magpie.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Magpie options",
+        "description": "Choose the models Magpie should use and how requests are sampled. Leave a model empty to fall back to the gateway default.",
+        "data": {
+          "chat_model": "Chat model",
+          "routing_group": "Routing group",
+          "temperature": "Temperature",
+          "top_p": "Top P",
+          "max_tokens": "Maximum output tokens",
+          "scan_interval": "Polling interval",
+          "enable_usage": "Collect usage statistics",
+          "vision_model": "Vision model",
+          "image_model": "Image model",
+          "embedding_model": "Embedding model",
+          "tts_model": "Text-to-speech model",
+          "tts_voice": "Text-to-speech voice",
+          "stt_model": "Speech-to-text model",
+          "prompt": "System prompt",
+          "llm_hass_api": "Home Assistant control"
+        },
+        "data_description": {
+          "chat_model": "Used by Assist, AI tasks and every service that needs a chat completion. Ignored while a routing group is selected.",
+          "routing_group": "When set, Magpie routes between the group's models instead of calling the chat model directly. Takes precedence over the chat model.",
+          "vision_model": "Model used for camera snapshots and image questions. Defaults to the chat model when it accepts images.",
+          "image_model": "Model used for image generation.",
+          "embedding_model": "Model used for embeddings and semantic search.",
+          "tts_model": "Model used to speak Assist replies.",
+          "tts_voice": "Voice name passed to the text-to-speech model, for example alloy.",
+          "stt_model": "Model used to transcribe speech.",
+          "prompt": "Instructions prepended to every conversation. Templates are supported.",
+          "temperature": "0 is deterministic, 2 is wild. 0.7 suits most assistants.",
+          "top_p": "Nucleus sampling cutoff. Lower keeps replies focused.",
+          "max_tokens": "Upper bound on the length of a single reply.",
+          "scan_interval": "How often the gateway is polled, in seconds.",
+          "enable_usage": "Poll /v1/magpie/usage for cost and token sensors.",
+          "llm_hass_api": "Let the model call Home Assistant tools (Assist) or answer without them (none)."
+        }
+      }
+    }
+  },
+  "services": {
+    "suggest_automations": {
+      "name": "Suggest automations",
+      "description": "Ask the Magpie chat model for a Home Assistant automation that fits your home.",
+      "fields": {
+        "prompt": {
+          "name": "Instruction",
+          "description": "What the automation should do."
+        },
+        "notify": {
+          "name": "Send notification",
+          "description": "Publish the result as a persistent notification."
+        },
+        "max_entities": {
+          "name": "Maximum entities",
+          "description": "How many entities to include in the home summary."
+        }
+      }
+    },
+    "analyze_camera": {
+      "name": "Analyze camera",
+      "description": "Send a camera snapshot to the Magpie vision model.",
+      "fields": {
+        "prompt": {
+          "name": "Question",
+          "description": "What to ask the vision model about the snapshot."
+        }
+      }
+    },
+    "generate_image": {
+      "name": "Generate image",
+      "description": "Generate an image with the Magpie image model.",
+      "fields": {
+        "prompt": {
+          "name": "Prompt",
+          "description": "Description of the image to generate."
+        },
+        "size": {
+          "name": "Size",
+          "description": "Optional image size in WIDTHxHEIGHT form."
+        }
+      }
+    },
+    "generate_embedding": {
+      "name": "Generate embedding",
+      "description": "Create an embedding vector for a piece of text.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "The text to embed."
+        }
+      }
+    }
+  },
+  "entity": {
+    "ai_task": {
+      "ai_task": {
+        "name": "AI Task"
+      }
+    },
+    "conversation": {
+      "chat": {
+        "name": "Chat"
+      }
+    },
+    "button": {
+      "reload": {
+        "name": "Reload integration"
+      }
+    },
+    "image": {
+      "latest": {
+        "name": "Latest generated image"
+      }
+    },
+    "tts": {
+      "speech": {
+        "name": "Speech"
+      }
+    },
+    "stt": {
+      "transcription": {
+        "name": "Transcription"
+      }
+    },
+    "select": {
+      "chat_model": {
+        "name": "Chat model"
+      },
+      "routing_group": {
+        "name": "Routing group"
+      }
+    },
+    "sensor": {
+      "latency": {
+        "name": "Latency"
+      },
+      "model_count": {
+        "name": "Model count"
+      },
+      "routing_group_count": {
+        "name": "Routing group count"
+      },
+      "daily_tokens": {
+        "name": "Daily tokens"
+      },
+      "cost": {
+        "name": "Estimated cost"
+      },
+      "version": {
+        "name": "Version"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Reachable"
+      }
+    }
+  }
+}

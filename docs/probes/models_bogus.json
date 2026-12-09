@@ -1,0 +1,1 @@
+{"error":{"code":null,"message":"kind \"bogus\": /v1/models lists the kinds chat, image, video, embedding, rerank, speech and transcription (or all), comma separated","param":null,"type":"invalid_request_error"}}
