@@ -59,6 +59,17 @@ class MagpieSelectEntity(MagpieEntity, SelectEntity):
         """
         return self._attr_unique_id
 
+    async def async_added_to_hass(self) -> None:
+        """Follow entry updates: options are applied live, without a reload."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.entry.add_update_listener(self._async_entry_updated))
+
+    async def _async_entry_updated(
+        self, hass: HomeAssistant, entry: ConfigEntry
+    ) -> None:
+        """Show the stored option again after the entry's options changed."""
+        self.async_write_ha_state()
+
     @property
     def options(self) -> list[str]:
         """Return the selectable options."""
@@ -87,6 +98,8 @@ class MagpieSelectEntity(MagpieEntity, SelectEntity):
             self.entry,
             options={**self.entry.options, self._option_key: value},
         )
+        # Saving options no longer reloads the entry, so publish the new state.
+        self.async_write_ha_state()
 
     def _to_stored(self, option: str) -> str:
         """Translate a UI option into the value stored in the entry options."""

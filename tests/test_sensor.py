@@ -215,7 +215,7 @@ async def test_quota_sensors_match_the_payload(
 
     assert sorted(actual, key=sort_key) == sorted(expected, key=sort_key)
 
-    grok = hass.states.get("sensor.magpie_gateway_grok_7_days")
+    grok = hass.states.get("sensor.magpie_gateway_grok_7_days_account11")
     assert grok is not None
     assert grok.state == "100"
     assert grok.attributes["unit_of_measurement"] == "%"
@@ -225,9 +225,12 @@ async def test_quota_sensors_match_the_payload(
     assert grok.attributes["resets_at"].startswith("2026-12-15T10:50:20")
 
     registry = er.async_get(hass)
-    grok_unique_id = registry.async_get("sensor.magpie_gateway_grok_7_days").unique_id
+    grok_unique_id = registry.async_get("sensor.magpie_gateway_grok_7_days_account11").unique_id
     assert grok_unique_id.startswith(f"{entry.entry_id}_sensor_quota_grok_")
     assert grok_unique_id.endswith("_7_days")
+    # The account is named in the entity, but only as a digest in the unique_id.
+    assert grok.attributes["friendly_name"] == "Magpie Gateway Grok 7 days (account11)"
+    assert "account11" not in grok_unique_id and "example" not in grok_unique_id
 
 
 async def test_balance_window_is_unknown_with_its_error(
@@ -259,7 +262,7 @@ async def test_quota_sensors_follow_the_payload(
     await hass.async_block_till_done()
 
     assert _quota_states(hass, entry.entry_id) == [("grok", "7 days", 100.0)]
-    assert hass.states.get("sensor.magpie_gateway_codex_30_days") is None
+    assert hass.states.get("sensor.magpie_gateway_codex_30_days_account5") is None
 
     extra = {
         "provider": "acme",

@@ -113,16 +113,19 @@ async def async_setup_entry(
     def _sync_provider_sensors() -> None:
         """Keep one rate-limit sensor per provider the payload can speak for."""
         grouped = _windows_by_provider(coordinator)
-        async_remove_orphaned_entities(
-            hass,
-            entry,
-            f"{entry.entry_id}_binary_sensor_rate_limit_",
-            {
-                slug(provider)
-                for provider, windows in grouped.items()
-                if _rate_limit_summary(windows) is not None
-            },
-        )
+        # Only a successful quota fetch may retire entities (see sensor.py).
+        fresh = coordinator.data is not None and coordinator.data.quotas_fresh
+        if fresh:
+            async_remove_orphaned_entities(
+                hass,
+                entry,
+                f"{entry.entry_id}_binary_sensor_rate_limit_",
+                {
+                    slug(provider)
+                    for provider, windows in grouped.items()
+                    if _rate_limit_summary(windows) is not None
+                },
+            )
         new_entities: list[Entity] = []
 
         for provider, windows in grouped.items():
@@ -138,7 +141,7 @@ async def async_setup_entry(
             async_add_entities(new_entities)
 
         for key, sensor in list(provider_sensors.items()):
-            if _rate_limit_summary(grouped.get(sensor.provider, [])) is None:
+            if fresh and _rate_limit_summary(grouped.get(sensor.provider, [])) is None:
                 _async_remove_entity(hass, entry, provider_sensors.pop(key))
 
     entry.async_on_unload(coordinator.async_add_listener(_sync_provider_sensors))

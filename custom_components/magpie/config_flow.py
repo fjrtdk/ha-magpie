@@ -4,7 +4,8 @@ The config flow validates a gateway by asking `/api/hello` (which must answer
 `{"name": "magpie"}`) and then listing the chat models. The options flow edits
 everything that is not the gateway address itself; saving it calls
 `async_create_entry`, which makes Home Assistant update the entry and fire the
-update listener registered in `__init__.py`, so the entry reloads.
+update listener registered in `__init__.py`; that listener reloads the entry only
+when the gateway URL or API key changed.
 
 Model pickers are populated from the live catalog. When the catalog cannot be
 read (gateway down, empty list) every model field degrades to a plain text
@@ -399,6 +400,73 @@ class MagpieConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the gateway URL and API key of the existing entry.
+
+        The entry (and so its entry_id and every entity unique_id) is kept; only
+        its data changes. The new address is proven against `/api/hello` before
+        anything is saved, so a typo leaves the working entry untouched.
+        """
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        url = normalize_url(config_entry_value(entry, CONF_URL, DEFAULT_URL))
+        api_key = str(config_entry_value(entry, CONF_API_KEY, "") or "")
+
+        if user_input is not None:
+            url = normalize_url(user_input.get(CONF_URL))
+            api_key = str(user_input.get(CONF_API_KEY) or "").strip()
+
+            # The URL is the entry's identity: it must not collide with another entry.
+            for other in self._async_current_entries(include_ignore=False):
+                if other.entry_id != entry.entry_id and other.unique_id == url:
+                    return self.async_abort(reason="already_configured")
+
+            try:
+                error = await self._async_validate(url, api_key or None)
+            except _NotMagpie:
+                return self.async_abort(reason="invalid_response")
+            if error is not None:
+                errors["base"] = error
+            else:
+                old_url = normalize_url(config_entry_value(entry, CONF_URL, ""))
+                # Follow the address in the title, but never overwrite a name the
+                # user chose.
+                title = (
+                    _title_for(url) if entry.title in (_title_for(old_url), NAME) else entry.title
+                )
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=url,
+                    title=title,
+                    data={**entry.data, CONF_URL: url, CONF_API_KEY: api_key},
+                    # Options take precedence over data; drop stale overrides.
+                    options={
+                        key: value
+                        for key, value in entry.options.items()
+                        if key not in (CONF_URL, CONF_API_KEY)
+                    },
+                    reason="reconfigure_successful",
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_URL, default=url): selector.TextSelector(
+                        selector.TextSelectorConfig()
+                    ),
+                    vol.Optional(CONF_API_KEY, default=api_key): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Start re-authentication for an entry whose key stopped working."""
         return await self.async_step_reauth_confirm()
@@ -452,7 +520,7 @@ class MagpieOptionsFlow(OptionsFlow):
         """Show and save the single options step."""
         if user_input is not None:
             # async_create_entry() makes HA update entry.options and fire the
-            # update listener, which reloads the entry.
+            # update listener (it reloads only for URL/API key changes).
             return self.async_create_entry(data=_normalize_options(user_input))
 
         models = await self._async_models()

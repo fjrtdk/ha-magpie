@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
@@ -51,6 +52,39 @@ class MagpieApiError(MagpieError):
         self.code = code
 
 
+def _normalize_marker(value: Any) -> str:
+    """Casefold a label-ish value and collapse `_`/`-`/whitespace runs to one space."""
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"[\s_\-]+", " ", value.casefold()).strip()
+
+
+def _model_label(payload: dict) -> str | None:
+    """Return the gateway's label for a model, tolerating field variants."""
+    nested = payload.get("magpie")
+    candidates = (
+        payload.get("magpie_label"),
+        payload.get("magpieLabel"),
+        nested.get("label") if isinstance(nested, dict) else None,
+        payload.get("label"),
+    )
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate:
+            return candidate
+    return None
+
+
+def _truthy(value: Any) -> bool:
+    """Return True for a real boolean true or the strings "true"/"yes"/"1"."""
+    if isinstance(value, str):
+        return value.strip().casefold() in ("true", "yes", "1")
+    return value is True
+
+
+_GROUP_KINDS = ("routing group", "group")
+_ROUTING_GROUP_LABEL = re.compile(r"\brouting group\b")
+
+
 @dataclass
 class MagpieModel:
     """Represents a model from the Magpie gateway."""
@@ -74,13 +108,15 @@ class MagpieModel:
     @classmethod
     def from_payload(cls, payload: dict) -> MagpieModel:
         """Create a model instance from API response."""
-        modalities = payload.get("modalities", {})
+        modalities = payload.get("modalities")
+        if not isinstance(modalities, dict):
+            modalities = {}
         reasoning_levels = payload.get("reasoning_levels") or []
-        
+
         return cls(
-            id=payload.get("id", ""),
+            id=str(payload.get("id") or ""),
             display_name=payload.get("display_name"),
-            magpie_label=payload.get("magpie_label"),
+            magpie_label=_model_label(payload),
             kind=payload.get("kind"),
             owned_by=payload.get("owned_by"),
             context_window=payload.get("context_window"),
@@ -88,8 +124,8 @@ class MagpieModel:
             tool_call=payload.get("tool_call", False),
             reasoning=payload.get("reasoning", False),
             reasoning_levels=reasoning_levels,
-            input_modalities=modalities.get("input", []) if modalities else [],
-            output_modalities=modalities.get("output", []) if modalities else [],
+            input_modalities=modalities.get("input", []),
+            output_modalities=modalities.get("output", []),
             pricing=payload.get("pricing"),
             free=payload.get("free", False),
             raw=payload,
@@ -97,13 +133,38 @@ class MagpieModel:
 
     @property
     def is_chat(self) -> bool:
-        """Check if this is a chat model (kind absent)."""
-        return self.kind is None
+        """Check if this is a chat model.
+
+        Chat models carry no `kind` key at all; `kind: "chat"` (or an empty
+        kind) is accepted too so a gateway that starts spelling it out does not
+        make every chat model and routing group vanish. Routing groups are
+        always usable as chat targets.
+        """
+        kind = _normalize_marker(self.kind)
+        return kind in ("", "chat") or self.is_routing_group
 
     @property
     def is_routing_group(self) -> bool:
-        """Check if this entry is a routing group (label says so)."""
-        return self.is_chat and "routing group" in (self.magpie_label or "").lower()
+        """Check if this entry is a routing group.
+
+        Magpie labels a group "<name> · routing group" and ids it `group/<name>`
+        (some groups are `auto/<name>`, so the label is the main signal). Any
+        one of these marks a group: the label (any casing, `_`/`-` variants,
+        top-level or nested under `magpie`), a `group/` id prefix, an explicit
+        boolean flag, or a group `kind`/`type`. A non-chat kind (image,
+        embedding, ...) is never a group.
+        """
+        raw = self.raw if isinstance(self.raw, dict) else {}
+        kind = _normalize_marker(self.kind)
+        if kind in _GROUP_KINDS or _normalize_marker(raw.get("type")) in _GROUP_KINDS:
+            return True
+        if kind not in ("", "chat"):
+            return False
+        if _ROUTING_GROUP_LABEL.search(_normalize_marker(self.magpie_label)):
+            return True
+        if self.id.casefold().startswith("group/"):
+            return True
+        return _truthy(raw.get("routing_group")) or _truthy(raw.get("is_routing_group"))
 
     @property
     def supports_vision(self) -> bool:
@@ -114,6 +175,23 @@ class MagpieModel:
     def supports_tools(self) -> bool:
         """Check if the model supports tool calls."""
         return self.tool_call
+
+
+def _model_items(data: Any) -> list:
+    """Return the model list from a `/v1/models` body.
+
+    Accepts the OpenAI-style envelope (`data`), a few common variants and a
+    bare list. A body that is none of these raises instead of reading as "no
+    models", which would silently show 0 models and 0 routing groups.
+    """
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("data", "models", "items", "result"):
+            items = data.get(key)
+            if isinstance(items, list):
+                return items
+    raise MagpieApiError("Unexpected /v1/models response (no model list found)")
 
 
 class MagpieClient:
@@ -208,9 +286,11 @@ class MagpieClient:
                     text = await resp.text()
 
                     if resp.status == 200:
+                        # Parse the body we already read: resp.json() refuses a
+                        # reverse proxy's text/plain or missing content type.
                         try:
-                            return {"json": await resp.json()}
-                        except (ValueError, aiohttp.ContentTypeError):
+                            return {"json": json.loads(text)}
+                        except ValueError:
                             return {"text": text}
 
                     # Error handling
@@ -246,7 +326,9 @@ class MagpieClient:
                     return {"json": json.loads(text)}
 
         except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-            _LOGGER.error("Connection error: %s", e)
+            # Callers decide how loud an outage is: the coordinator raises
+            # UpdateFailed (HA logs it once) and the config flow shows a form error.
+            _LOGGER.debug("Connection error: %s", e)
             raise MagpieCannotConnect(str(e)) from e
 
     async def async_hello(self) -> dict:
@@ -270,8 +352,11 @@ class MagpieClient:
 
         response = await self._request("GET", f"{endpoint}{params}", timeout=60)
         data = response.get("json", response)
-        models = data.get("data", []) if isinstance(data, dict) else []
-        return [MagpieModel.from_payload(m) for m in models]
+        return [
+            MagpieModel.from_payload(item)
+            for item in _model_items(data)
+            if isinstance(item, dict) and item.get("id")
+        ]
 
     async def async_get_model_ids(self, kind: str | None = None) -> list[str]:
         """Get model IDs only (text format, more efficient).
