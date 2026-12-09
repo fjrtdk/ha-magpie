@@ -139,8 +139,8 @@ rules:
     status: todo
     comment: No reauth flow yet; a rejected key surfaces as ConfigEntryAuthFailed.
   reconfiguration-flow:
-    status: todo
-    comment: No reconfigure flow yet; settings are changed through the options flow.
+    status: done
+    comment: The reconfigure step changes the gateway URL and API key after checking /api/hello; models and prompts stay in the options flow.
   repair-issues:
     status: todo
     comment: Gateway or model problems are logged, not raised as repair issues.

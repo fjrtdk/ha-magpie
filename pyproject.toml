@@ -11,7 +11,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ha-magpie"
-version = "0.1.0"
+version = "0.1.1"
 description = "Home Assistant integration for Magpie AI gateway"
 authors = [{name = "fjrt"}]
 requires-python = ">=3.13"

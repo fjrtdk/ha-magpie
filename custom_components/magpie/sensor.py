@@ -36,7 +36,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import MagpieConfigEntry
 from .const import slug
 from .coordinator import MagpieCoordinator, MagpieData, QuotaWindow
-from .entity import MagpieEntity, async_remove_orphaned_entities
+from .entity import MagpieEntity, async_migrate_unique_ids, async_remove_orphaned_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -213,12 +213,25 @@ def _provider_label(provider: str) -> str:
     return provider.replace("-", " ").replace("_", " ").title()
 
 
+def _account_label(account: str | None) -> str | None:
+    """Short, readable label for an account (an email shows as its local part)."""
+    if not account:
+        return None
+    label = account.strip()
+    if "@" in label:
+        label = label.split("@", 1)[0] or label
+    return label or None
+
+
 def _quota_name(window: QuotaWindow) -> str:
-    """Entity name for a quota window."""
+    """Entity name for a quota window, with the account when the gateway gave one."""
     label = window.name or "quota"
     if label.lower() == "balance":
-        return f"{_provider_label(window.provider)} balance"
-    return f"{_provider_label(window.provider)} {label}"
+        name = f"{_provider_label(window.provider)} balance"
+    else:
+        name = f"{_provider_label(window.provider)} {label}"
+    account = _account_label(window.account)
+    return f"{name} ({account})" if account else name
 
 
 def _current_windows(coordinator: MagpieCoordinator) -> dict[str, QuotaWindow]:
@@ -274,9 +287,23 @@ async def async_setup_entry(
     def _sync_quota_sensors() -> None:
         """Create a sensor for each window the gateway reports, drop the rest."""
         windows = _current_windows(coordinator)
-        async_remove_orphaned_entities(
-            hass, entry, f"{entry.entry_id}_sensor_quota_", set(windows)
+        prefix = f"{entry.entry_id}_sensor_quota_"
+        async_migrate_unique_ids(
+            hass,
+            entry,
+            "sensor",
+            prefix,
+            {
+                slug(window.legacy_key): key
+                for key, window in windows.items()
+                if window.legacy_key
+            },
         )
+        # Only a successful quota fetch may retire entities; after a failed one
+        # the windows are the last good copy and nothing is removed.
+        fresh = coordinator.data is not None and coordinator.data.quotas_fresh
+        if fresh:
+            async_remove_orphaned_entities(hass, entry, prefix, set(windows))
         new_entities: list[Entity] = []
 
         for key, window in windows.items():
@@ -293,7 +320,7 @@ async def async_setup_entry(
             async_add_entities(new_entities)
 
         for key in list(quota_sensors):
-            if key not in windows:
+            if fresh and key not in windows:
                 _LOGGER.debug("Removing quota sensor %s", key)
                 _async_remove_entity(hass, entry, quota_sensors.pop(key))
 

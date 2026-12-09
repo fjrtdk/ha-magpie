@@ -33,7 +33,7 @@ telemetry entities driven by Magpie's own quota and usage endpoints.
 ### HACS (custom repository)
 
 1. HACS → Integrations → ⋮ → *Custom repositories*.
-2. Add `https://github.com/fjrt/ha-magpie` as an **Integration**.
+2. Add `https://github.com/fjrtdk/ha-magpie` as an **Integration**.
 3. Install **Magpie**, then restart Home Assistant.
 
 ### Manual
@@ -47,12 +47,16 @@ directory and restart.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| Gateway URL | yes | Default `http://127.0.0.1:3425`. The port is Magpie's `port` setting. |
+| Gateway URL | yes | Default `http://192.168.28.20:3525` (prodesk). Never `127.0.0.1`: from Home Assistant that is Home Assistant itself. The port is Magpie's `port` setting. |
 | API key | no | Needed only when the gateway is reached from another host with *Share on local network* enabled; then it must be one of your real Magpie gateway keys. On the gateway's own machine any key is accepted and the integration sends `assistant` so usage is attributed to Home Assistant. |
 
 The flow verifies `GET /api/hello` (it must answer `{"name": "magpie"}`) and then
 `GET /v1/models`. Errors are shown in the form: *cannot connect*, *invalid auth*,
 *invalid response*.
+
+To change the URL or API key later, use the integration's **⋮ → Reconfigure**. The
+new address and key are checked against `/api/hello` before they are saved, and the entry
+(with its entities and options) is kept.
 
 ### Options
 

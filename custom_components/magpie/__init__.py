@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 
 from .client import (
@@ -16,7 +17,15 @@ from .client import (
     MagpieClient,
     MagpieInvalidAuth,
 )
-from .const import CONF_API_KEY, CONF_URL, DOMAIN, PLATFORMS
+from .const import (
+    CONF_API_KEY,
+    CONF_SCAN_INTERVAL,
+    CONF_URL,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    PLATFORMS,
+    config_entry_value,
+)
 from .coordinator import MagpieCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,8 +50,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MagpieConfigEntry) -> bo
         ConfigEntryAuthFailed: If authentication failed
         ConfigEntryNotReady: If the gateway is not reachable
     """
-    url = entry.data.get(CONF_URL)
-    api_key = entry.data.get(CONF_API_KEY)
+    url = config_entry_value(entry, CONF_URL)
+    api_key = config_entry_value(entry, CONF_API_KEY)
 
     _LOGGER.debug("Setting up Magpie at %s", url)
 
@@ -53,8 +62,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: MagpieConfigEntry) -> bo
     try:
         await client.async_hello()
     except MagpieInvalidAuth as e:
-        from homeassistant.config_entries import ConfigEntryAuthFailed
-
         raise ConfigEntryAuthFailed(str(e)) from e
     except MagpieCannotConnect as e:
         raise ConfigEntryNotReady(str(e)) from e
@@ -125,11 +132,27 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 async def _async_update_listener(
     hass: HomeAssistant, entry: MagpieConfigEntry
 ) -> None:
-    """Handle options update (reload the entry).
-    
-    Args:
-        hass: Home Assistant instance
-        entry: Config entry
+    """Handle a config entry update.
+
+    Only the connection settings (gateway URL, API key) need a reload: they
+    build the client. Every other option (models, routing group, prompt,
+    sampling, usage polling) is read live from the entry, so picking a model on
+    the dashboard must not tear down and rebuild every Magpie entity. The scan
+    interval is applied to the running coordinator.
     """
-    _LOGGER.debug("Reloading Magpie entry due to options change")
-    await hass.config_entries.async_reload(entry.entry_id)
+    coordinator = entry.runtime_data
+    client = coordinator.client
+
+    url = str(config_entry_value(entry, CONF_URL) or "").rstrip("/")
+    api_key = config_entry_value(entry, CONF_API_KEY)
+    if url != client.url or (api_key or None) != (client.api_key or None):
+        _LOGGER.debug("Reloading Magpie entry: connection settings changed")
+        await hass.config_entries.async_reload(entry.entry_id)
+        return
+
+    interval = timedelta(
+        seconds=config_entry_value(entry, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    )
+    if coordinator.update_interval != interval:
+        _LOGGER.debug("Magpie scan interval changed to %s", interval)
+        coordinator.update_interval = interval

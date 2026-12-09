@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -31,11 +32,23 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def account_ref(account: str | None, plan: str | None = None) -> str:
+    """Return the unique_id fragment for a quota account.
+
+    Accounts are usually emails, so new ids carry a short digest of the account
+    instead of the address. Without an account the plan name (not PII) is used,
+    exactly as before.
+    """
+    if account:
+        return "acct_" + hashlib.sha256(account.strip().casefold().encode()).hexdigest()[:10]
+    return slug(plan or "default")
+
+
 @dataclass
 class QuotaWindow:
     """Represents a quota window (subscription or balance item window)."""
 
-    key: str  # Stable unique identifier
+    key: str  # Stable unique identifier (never contains the raw account)
     provider: str  # Provider ID
     plan: str | None = None  # Plan name
     account: str | None = None  # Account identifier (may be email)
@@ -48,6 +61,7 @@ class QuotaWindow:
     resets_at: datetime | None = None  # When the window resets
     aside: bool = False  # True for secondary windows (hide by default)
     error: str | None = None  # Error message if window has an issue
+    legacy_key: str = ""  # Pre-0.1.1 key (account slug in it); used to migrate unique_ids
 
 
 @dataclass
@@ -61,6 +75,10 @@ class MagpieData:
     chat_models: list[str] = field(default_factory=list)  # Chat model IDs
     routing_groups: list[str] = field(default_factory=list)  # Routing group IDs
     quotas: list[dict] = field(default_factory=list)  # Raw quotas from API
+    # True only when `quotas` came from a successful fetch in this update. On a
+    # failed fetch `quotas` holds the last good copy and this stays False, so
+    # platforms keep the quota entities instead of treating them as gone.
+    quotas_fresh: bool = False
     usage: dict = field(default_factory=dict)  # Usage statistics
     providers: dict = field(default_factory=dict)  # Provider information
     updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -101,6 +119,7 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
 
         self._last_models_update: datetime | None = None
         self._cached_models: list[MagpieModel] | None = None
+        self._last_quotas: list[dict] = []
 
     async def _async_update_data(self) -> MagpieData:
         """Fetch data from the gateway.
@@ -121,7 +140,8 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
             data.latency_ms = (hello_end - hello_start) * 1000
             data.version = hello.get("version")
         except MagpieCannotConnect as e:
-            _LOGGER.error("Gateway unreachable: %s", e)
+            # DataUpdateCoordinator logs the UpdateFailed once per outage.
+            _LOGGER.debug("Gateway unreachable: %s", e)
             raise UpdateFailed(f"Cannot reach gateway: {e}") from e
         except MagpieInvalidAuth as e:
             raise ConfigEntryAuthFailed(f"Gateway rejected the API key: {e}") from e
@@ -144,14 +164,20 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
                     if m.is_routing_group
                 ]
 
-        # Fetch quotas
+        # Fetch quotas. A failed fetch keeps the last good quotas so the quota
+        # and rate-limit entities survive a blip; they are only dropped after a
+        # successful fetch that no longer lists them.
         try:
             quotas_response = await self.client.async_quotas()
-            data.quotas = quotas_response.get("data", [])
+            quotas = quotas_response.get("data", [])
+            data.quotas = quotas if isinstance(quotas, list) else []
+            data.quotas_fresh = True
+            self._last_quotas = data.quotas
         except MagpieInvalidAuth as e:
             raise ConfigEntryAuthFailed(f"Gateway rejected the API key: {e}") from e
         except Exception as e:
-            _LOGGER.warning("Failed to fetch quotas: %s", e)
+            _LOGGER.warning("Failed to fetch quotas, keeping the last known ones: %s", e)
+            data.quotas = self._last_quotas
 
         # Fetch usage (conditional)
         if config_entry_value(self.entry, CONF_ENABLE_USAGE, False):
@@ -216,7 +242,16 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
             return []
 
         windows: list[QuotaWindow] = []
-        key_counts: dict[str, int] = {}  # Track collisions
+        # Collisions are counted separately for the new and the legacy key so
+        # each window's legacy key is exactly what 0.1.0 generated for it.
+        key_counts: dict[str, int] = {}
+        legacy_counts: dict[str, int] = {}
+
+        def unique(base: str, counts: dict[str, int], *, always_suffix: bool = False) -> str:
+            counts[base] = counts.get(base, -1) + 1
+            if counts[base] > 0 or always_suffix:
+                return f"{base}_{counts[base]}"
+            return base
 
         for item in self.data.quotas:
             provider = item.get("provider", "unknown")
@@ -226,21 +261,18 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
             windows_list = item.get("windows", [])
             error = item.get("error")
 
+            who = account_ref(account, plan)
+            legacy_who = slug(account or plan or "default")
+
             if kind == "balance":
                 # Balance items have no windows, create one for the item itself
                 if error or not windows_list:
-                    base_key = f"{provider}:balance:{slug(account or plan or 'default')}"
-                    if base_key not in key_counts:
-                        key_counts[base_key] = 0
-                    else:
-                        key_counts[base_key] += 1
-
-                    suffix = f"_{key_counts[base_key]}" if key_counts[base_key] > 0 else ""
-                    final_key = f"{base_key}{suffix}"
-
                     windows.append(
                         QuotaWindow(
-                            key=final_key,
+                            key=unique(f"{provider}:balance:{who}", key_counts),
+                            legacy_key=unique(
+                                f"{provider}:balance:{legacy_who}", legacy_counts
+                            ),
                             provider=provider,
                             plan=plan,
                             account=account,
@@ -252,11 +284,14 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
             elif error and not windows_list:
                 # A provider that failed to report (expired key, upstream 429)
                 # still has to be visible, otherwise the outage is silent.
-                base_key = f"{provider}:{slug(account or plan or 'default')}:error"
-                key_counts[base_key] = key_counts.get(base_key, -1) + 1
                 windows.append(
                     QuotaWindow(
-                        key=f"{base_key}_{key_counts[base_key]}",
+                        key=unique(f"{provider}:{who}:error", key_counts, always_suffix=True),
+                        legacy_key=unique(
+                            f"{provider}:{legacy_who}:error",
+                            legacy_counts,
+                            always_suffix=True,
+                        ),
                         provider=provider,
                         plan=plan,
                         account=account,
@@ -268,18 +303,6 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
                 # Subscription items have multiple windows
                 for window in windows_list:
                     window_name = window.get("name", "unknown")
-                    base_key = (
-                        f"{provider}:{slug(account or plan or 'default')}:{slug(window_name)}"
-                    )
-
-                    # Handle collisions
-                    if base_key not in key_counts:
-                        key_counts[base_key] = 0
-                    else:
-                        key_counts[base_key] += 1
-
-                    suffix = f"_{key_counts[base_key]}" if key_counts[base_key] > 0 else ""
-                    final_key = f"{base_key}{suffix}"
 
                     # Parse reset time
                     resets_at_str = window.get("resetsAt")
@@ -292,7 +315,11 @@ class MagpieCoordinator(DataUpdateCoordinator[MagpieData]):
 
                     windows.append(
                         QuotaWindow(
-                            key=final_key,
+                            key=unique(f"{provider}:{who}:{slug(window_name)}", key_counts),
+                            legacy_key=unique(
+                                f"{provider}:{legacy_who}:{slug(window_name)}",
+                                legacy_counts,
+                            ),
                             provider=provider,
                             plan=plan,
                             account=account,

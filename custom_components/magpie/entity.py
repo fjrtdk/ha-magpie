@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -35,6 +36,38 @@ def async_remove_orphaned_entities(
             continue
         _LOGGER.debug("Removing orphaned entity %s", reg_entry.entity_id)
         registry.async_remove(reg_entry.entity_id)
+
+
+@callback
+def async_migrate_unique_ids(
+    hass: HomeAssistant,
+    entry: Any,
+    platform_domain: str,
+    prefix: str,
+    renames: dict[str, str],
+) -> None:
+    """Move registry entries from legacy unique_ids to their new ids.
+
+    `renames` maps the legacy id suffix to the new one (both appended to
+    `prefix`). An entity keeps its entity_id, history and customisations; an
+    entry is only moved when the target id is not taken yet.
+    """
+    registry = er.async_get(hass)
+    for legacy, new in renames.items():
+        if legacy == new:
+            continue
+        entity_id = registry.async_get_entity_id(
+            platform_domain, DOMAIN, f"{prefix}{legacy}"
+        )
+        if entity_id is None:
+            continue
+        reg_entry = registry.async_get(entity_id)
+        if reg_entry is None or reg_entry.config_entry_id != entry.entry_id:
+            continue
+        if registry.async_get_entity_id(platform_domain, DOMAIN, f"{prefix}{new}"):
+            continue
+        _LOGGER.debug("Migrating unique_id of %s to the new quota key", entity_id)
+        registry.async_update_entity(entity_id, new_unique_id=f"{prefix}{new}")
 
 
 class MagpieEntity(CoordinatorEntity[MagpieCoordinator]):

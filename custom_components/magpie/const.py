@@ -7,7 +7,9 @@ DOMAIN = "magpie"
 NAME = "Magpie"
 MANUFACTURER = "Magpie"
 
-DEFAULT_URL = "http://127.0.0.1:3425"
+# Prodesk's Magpie (LAN access needs an API key). Never 127.0.0.1: from inside
+# Home Assistant that is Home Assistant itself, not the machine running Magpie.
+DEFAULT_URL = "http://192.168.28.20:3525"
 DEFAULT_KEY = "home-assistant"
 DEFAULT_SCAN_INTERVAL = 60  # seconds
 MODELS_REFRESH_INTERVAL = 600  # seconds
