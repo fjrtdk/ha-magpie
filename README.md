@@ -172,7 +172,7 @@ features are deliberately absent rather than emulated:
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -e ".[test]"
+.venv/bin/pip install -e '.[test]' --config-settings editable_mode=compat
 .venv/bin/pytest tests -q
 ```
 
