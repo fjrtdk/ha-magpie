@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "ai_task": {
+      "ai_task": {
+        "default": "mdi:robot-happy"
+      }
+    },
+    "sensor": {
+      "model_count": {
+        "default": "mdi:format-list-bulleted"
+      },
+      "routing_group_count": {
+        "default": "mdi:call-split"
+      },
+      "daily_tokens": {
+        "default": "mdi:counter"
+      },
+      "version": {
+        "default": "mdi:information-outline"
+      }
+    }
+  }
+}

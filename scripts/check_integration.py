@@ -34,6 +34,9 @@ ALLOWED_MANIFEST = REQUIRED_MANIFEST | {
     "dhcp", "zeroconf", "ssdp", "usb", "bluetooth", "homekit", "mqtt",
     "integration_type", "quality_scale", "loggers", "single_config_entry",
     "disabled", "supported_by", "translations", "min_ha_version",
+    # Home Assistant manifest categories. HACS warns when the key is missing
+    # and fails when a value is not in the core category list.
+    "categories",
 }
 IOT_CLASSES = {
     "assumed_state", "cloud_polling", "cloud_push", "local_polling",
@@ -78,6 +81,35 @@ def check_manifest() -> None:
     version = str(data.get("version", ""))
     if not all(part.isdigit() for part in version.split(".")) or version.count(".") < 2:
         fail(f"manifest version {version!r} is not semver")
+    _check_categories(data.get("categories"))
+
+
+def _check_categories(categories: object) -> None:
+    """Check the shape Home Assistant documents for manifest categories.
+
+    One to three entries, no duplicates, and a parent is not listed next to
+    its own subcategory. Whether each id is still in core is left to HACS,
+    which fails the pull request on an unknown category.
+    """
+    if categories is None:
+        warn("manifest.json has no categories; the HACS action warns about that")
+        return
+    if (
+        not isinstance(categories, list)
+        or not categories
+        or len(categories) > 3
+        or not all(isinstance(item, str) and item.strip() for item in categories)
+    ):
+        fail("manifest categories must be a list of 1 to 3 non-empty strings")
+        return
+    if len(set(categories)) != len(categories):
+        fail(f"manifest categories contain duplicates: {categories}")
+    for category in categories:
+        parent, dot, _child = category.partition(".")
+        if dot and parent in categories:
+            fail(
+                f"manifest category {parent!r} is implied by subcategory {category!r}"
+            )
 
 
 def check_strings() -> None:

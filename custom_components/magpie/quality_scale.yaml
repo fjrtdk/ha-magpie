@@ -72,15 +72,19 @@ rules:
     status: done
     comment: >-
       The README Options table documents every options-flow field from
-      strings.json.
+      strings.json. Enable usage is off until the user turns it on, matching
+      the options flow.
   docs-data-update:
-    status: todo
+    status: done
     comment: >-
-      The README documents the 60 second telemetry poll and the endpoints.
-      It does not document the separate 10 minute model-catalog refresh.
+      The README Data updates section documents the 60 second poll, the
+      10 to 3600 second option, the optional 7-day usage poll, and the
+      separate 10 minute model-catalog refresh.
   docs-examples:
-    status: todo
-    comment: The README has no automation examples or blueprints.
+    status: done
+    comment: >-
+      The README Examples section has two automations: one on the reachable
+      binary sensor, and one that calls magpie.analyze_camera.
   docs-high-level-description:
     status: done
     comment: >-
@@ -102,8 +106,12 @@ rules:
       The README section Differences from HA-Omniroute lists the features that
       are absent on purpose.
   docs-removal-instructions:
-    status: todo
-    comment: The README does not explain how to remove the integration.
+    status: done
+    comment: >-
+      The README Removing the integration section explains deleting the
+      config entry, removing the HACS install, deleting leftover generated
+      images, and deleting a gateway key that was created only for Home
+      Assistant.
   docs-supported-devices:
     status: exempt
     comment: >-
@@ -118,10 +126,11 @@ rules:
     status: exempt
     comment: The integration provides no triggers.
   docs-troubleshooting:
-    status: todo
+    status: done
     comment: >-
-      Configuration names the form errors, but the README has no troubleshooting
-      section with a symptom, a cause, and steps.
+      The README Troubleshooting section gives the symptom, the cause, and
+      the steps for cannot connect, invalid authentication, a non-Magpie
+      response, missing usage sensors, and an unreachable gateway.
   docs-use-cases:
     status: done
     comment: >-
@@ -136,12 +145,12 @@ rules:
       Latency, model counts and the reload button carry an entity category so
       they stay out of the default dashboard.
   entity-device-class:
-    status: todo
+    status: done
     comment: >-
       Latency uses SensorDeviceClass.DURATION and estimated cost uses MONETARY.
-      Binary sensors use CONNECTIVITY and PROBLEM, and tests/test_binary_sensor.py
-      asserts those classes. tests/test_sensor.py checks the units but does not
-      assert the sensor device class.
+      tests/test_sensor.py asserts both. Reachable uses CONNECTIVITY and the
+      rate-limit sensor uses PROBLEM. tests/test_binary_sensor.py asserts both.
+      Counts, tokens, version, and quota sensors have no fitting device class.
   entity-disabled-by-default:
     status: done
     comment: >-
@@ -171,7 +180,12 @@ rules:
     comment: MagpieEntity sets _attr_has_entity_name = True.
   icon-translations:
     status: todo
-    comment: Icons are set in Python. There is no icons.json.
+    comment: >-
+      icons.json holds the icons for the AI Task entity and for the static
+      sensors that have a translation key and no device class. Latency and
+      estimated cost keep the device-class icon. Quota sensors and per-provider
+      rate-limit sensors still set an icon in Python: their names come from
+      the gateway payload, so they have no translation key for icons.json.
   inject-websession:
     status: done
     comment: The client uses async_get_clientsession(hass).
