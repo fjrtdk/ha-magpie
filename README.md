@@ -34,14 +34,55 @@ telemetry entities driven by Magpie's own quota and usage endpoints.
 
 ### HACS (custom repository)
 
-1. HACS → Integrations → ⋮ → *Custom repositories*.
-2. Add `https://github.com/fjrtdk/ha-magpie` as an **Integration**.
-3. Install **Magpie**, then restart Home Assistant.
+This repository is not in the HACS default catalog. Add it as a custom repository:
+
+1. Click the three dots in the top right corner.
+2. Select **Custom repositories**.
+3. Add `https://github.com/fjrtdk/ha-magpie`.
+4. Select the type **Integration**.
+5. Click **Add**.
+
+This repository publishes GitHub releases, and `hacs.json` does not set
+`hide_default_branch`. When you download or upgrade, HACS offers the 5 latest
+releases together with the default branch.
+
+- Choosing the **v0.1.3** release installs 0.1.3.
+- Choosing the default branch installs **main**.
+- **dev** is the working branch. It is not the default branch, and it is not what the v0.1.3 release contains.
+
+To point HACS at a public branch, use the Version field of the `update.install`
+action on the repository's update entity. HACS documents that field as an
+advanced feature. It accepts a GitHub tag, a public branch name (not a fork),
+the full commit SHA, or the first 7 characters of a SHA. The name `dev` is a
+public branch of this repository. If a tag and a branch share a name, HACS uses
+the tag.
+
+Restart Home Assistant after the files are installed so the integration loads.
+An install that chose the v0.1.3 release stays on that release. It does not
+pick up this branch, or later README edits, until a new release is published.
+See [Versions](#versions).
 
 ### Manual
 
 Copy `custom_components/magpie` into your Home Assistant `config/custom_components/`
 directory and restart.
+
+## Versions
+
+**v0.1.3** is the published GitHub release. Choosing that release installs 0.1.3,
+which is the code on **main**. Choosing the default branch installs **main**.
+**dev** is the working branch. It is not the default branch, and it is not what
+the v0.1.3 release contains.
+
+This branch is ahead of that release. It sets integration categories for AI
+models, voice assistants, and speech, and it keeps the AI Task icon and the
+icons for the static sensors that have no device class in `icons.json`. Polling,
+options, entities, and services behave as they do in v0.1.3. The manifest on
+this branch still says version 0.1.3.
+
+People who install the v0.1.3 release do not see this README, or those category
+and icon changes, until a new release is published. No newer release has been
+published.
 
 ## Configuration
 
@@ -217,7 +258,7 @@ automation:
 
 ### Cannot connect
 
-**Symptom.** The setup form says it cannot connect.
+**Symptom.** The setup form says it cannot reach the Magpie gateway.
 
 **Cause.** Home Assistant cannot open the gateway URL. `127.0.0.1` from inside Home Assistant is Home Assistant itself, not the computer that runs Magpie.
 
@@ -229,7 +270,7 @@ automation:
 
 ### Invalid authentication
 
-**Symptom.** The form says the key was rejected, or Home Assistant asks you to re-authenticate.
+**Symptom.** The form says the gateway rejected the API key, or Home Assistant asks you to re-authenticate.
 
 **Cause.** The gateway is shared on the LAN and the stored key is missing or is not one of your Magpie gateway keys. On the gateway's own machine any key is accepted.
 
@@ -241,9 +282,9 @@ automation:
 
 ### The response is not from Magpie
 
-**Symptom.** The form says the response is invalid.
+**Symptom.** The form says something answered at that URL, but it is not a working Magpie gateway.
 
-**Cause.** Something answered at that URL, but `GET /api/hello` did not return `{"name": "magpie"}`.
+**Cause.** Something answered at that URL, but `GET /api/hello` did not return a payload whose `name` is `magpie`.
 
 **Steps.**
 
@@ -281,8 +322,8 @@ automation:
 - Embeddings: `POST /v1/embeddings`.
 - Speech: `POST /v1/audio/speech`; transcription: `POST /v1/audio/transcriptions`.
 - Catalog: `GET /v1/models?kind=...`.
-- Telemetry: `GET /v1/magpie/quotas`, `GET /v1/magpie/usage`, plus
-  `GET /api/hello` for reachability and latency.
+- Telemetry: `GET /v1/magpie/quotas`, `GET /v1/magpie/usage?period=7d` when
+  usage collection is on, plus `GET /api/hello` for reachability and latency.
 
 Model ids are `provider/model` strings, or a routing-group name sent as-is.
 
