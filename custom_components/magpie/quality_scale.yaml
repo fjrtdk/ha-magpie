@@ -28,13 +28,17 @@ rules:
     status: done
     comment: async_unload_entry unloads the platforms and drops the services.
   config-flow:
-    status: todo
+    status: done
     comment: >-
-      config_flow.py exists but is not yet covered by the quality review for
-      this phase.
+      config_flow.py is a UI flow for the gateway URL and optional API key,
+      with data descriptions in strings.json. tests/test_config_flow.py covers
+      the user step.
   config-flow-test-coverage:
-    status: todo
-    comment: The config flow tests are still being stabilised.
+    status: done
+    comment: >-
+      tests/test_config_flow.py covers the user step, connection and auth
+      errors, a non-Magpie response, duplicate entries, the options flow,
+      reauth, and reconfigure, including a rejected key that is then corrected.
   dependency-transparency:
     status: done
     comment: manifest.json declares no requirements; everything ships with HA core.
@@ -53,38 +57,73 @@ rules:
     status: exempt
     comment: No discovery, so there is no discovery information to update.
   docs-actions:
-    status: todo
-    comment: The four services are described in services.yaml but not in user docs.
+    status: done
+    comment: >-
+      The README Services section documents suggest_automations, analyze_camera,
+      generate_image, and generate_embedding, including each field. Custom
+      integrations have no home-assistant.io page.
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-configuration-parameters:
+    status: done
+    comment: >-
+      The README Options table documents every options-flow field from
+      strings.json.
   docs-data-update:
     status: todo
-    comment: No user documentation site yet.
+    comment: >-
+      The README documents the 60 second telemetry poll and the endpoints.
+      It does not document the separate 10 minute model-catalog refresh.
   docs-examples:
     status: todo
-    comment: No user documentation site yet.
+    comment: The README has no automation examples or blueprints.
   docs-high-level-description:
-    status: todo
-    comment: No user documentation site yet.
+    status: done
+    comment: >-
+      The README opening paragraphs describe Magpie and what this integration
+      connects to.
   docs-installation-instructions:
-    status: todo
-    comment: No user documentation site yet.
+    status: done
+    comment: >-
+      The README Installation section covers a HACS custom repository and a
+      manual copy, and Configuration covers the UI setup.
+  docs-installation-parameters:
+    status: done
+    comment: >-
+      The README Configuration table documents the gateway URL and the optional
+      API key, which are the fields of the user step.
   docs-known-limitations:
-    status: todo
-    comment: No user documentation site yet.
+    status: done
+    comment: >-
+      The README section Differences from HA-Omniroute lists the features that
+      are absent on purpose.
   docs-removal-instructions:
     status: todo
-    comment: No user documentation site yet.
+    comment: The README does not explain how to remove the integration.
   docs-supported-devices:
-    status: todo
-    comment: No user documentation site yet.
+    status: exempt
+    comment: >-
+      Magpie is a local software gateway. The integration does not connect to
+      physical devices.
   docs-supported-functions:
-    status: todo
-    comment: No user documentation site yet.
+    status: done
+    comment: >-
+      The README Features, Entities, and Services sections describe what the
+      integration provides.
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers.
   docs-troubleshooting:
     status: todo
-    comment: No user documentation site yet.
+    comment: >-
+      Configuration names the form errors, but the README has no troubleshooting
+      section with a symptom, a cause, and steps.
   docs-use-cases:
-    status: todo
-    comment: No user documentation site yet.
+    status: done
+    comment: >-
+      The README Features section describes Assist, AI Task, speech, telemetry,
+      and the services.
   dynamic-devices:
     status: exempt
     comment: One gateway device per config entry, created at setup.
@@ -95,10 +134,17 @@ rules:
       they stay out of the default dashboard.
   entity-device-class:
     status: todo
-    comment: The sensor platform has no device classes assigned yet.
+    comment: >-
+      Latency uses SensorDeviceClass.DURATION and estimated cost uses MONETARY.
+      Binary sensors use CONNECTIVITY and PROBLEM, and tests/test_binary_sensor.py
+      asserts those classes. tests/test_sensor.py checks the units but does not
+      assert the sensor device class.
   entity-disabled-by-default:
-    status: todo
-    comment: Diagnostic sensors are enabled by default; some should be disabled.
+    status: done
+    comment: >-
+      The gateway version sensor sets entity_registry_enabled_default to false.
+      tests/test_sensor.py asserts it is disabled by the integration. The other
+      sensors are the telemetry the README documents, so they stay enabled.
   entity-event-setup:
     status: done
     comment: The image entity subscribes to the dispatcher in async_added_to_hass.
@@ -122,7 +168,7 @@ rules:
     comment: MagpieEntity sets _attr_has_entity_name = True.
   icon-translations:
     status: todo
-    comment: Icons are not translated yet.
+    comment: Icons are set in Python. There is no icons.json.
   inject-websession:
     status: done
     comment: The client uses async_get_clientsession(hass).
@@ -136,8 +182,11 @@ rules:
     status: done
     comment: Platforms set PARALLEL_UPDATES (0 for the push-only platforms).
   reauthentication-flow:
-    status: todo
-    comment: No reauth flow yet; a rejected key surfaces as ConfigEntryAuthFailed.
+    status: done
+    comment: >-
+      async_step_reauth asks for a new API key and checks it before saving.
+      test_reauth_flow_updates_key covers a rejected key and then a successful
+      update.
   reconfiguration-flow:
     status: done
     comment: The reconfigure step changes the gateway URL and API key after checking /api/hello; models and prompts stay in the options flow.
@@ -154,16 +203,22 @@ rules:
     status: todo
     comment: mypy strict is not configured for this repository yet.
   test-before-configure:
-    status: todo
-    comment: Depends on the config flow work that is still in progress.
+    status: done
+    comment: >-
+      async_step_user calls _async_validate before async_create_entry.
+      test_user_flow_cannot_connect keeps the form open and creates no entry.
   test-before-setup:
     status: done
     comment: async_setup_entry calls /api/hello and raises ConfigEntryNotReady.
   test-coverage:
     status: todo
     comment: >-
-      Tests exist for the client, coordinator, services, image, diagnostics and
-      button, but coverage is below 95%.
+      Measured on 10 Dec 2026, coverage of custom_components/magpie is 88%.
+      conversation.py is 74%, client.py is 80%, and several other modules are
+      under 95%. The rule needs every module above 95%.
   unique-config-entry:
-    status: todo
-    comment: Duplicate-entry prevention is part of the config flow work in progress.
+    status: done
+    comment: >-
+      The flow sets the unique id to the gateway URL and aborts when it is
+      already configured. test_user_flow_aborts_already_configured covers a
+      trailing-slash duplicate.
