@@ -465,9 +465,9 @@ def test_reconfigure_strings_exist() -> None:
 
 
 def test_manifest_version_and_repo_links() -> None:
-    """0.1.2 in the manifest, and the README points at fjrtdk/ha-magpie."""
+    """0.1.3 in the manifest, and the README points at fjrtdk/ha-magpie."""
     manifest = json.loads((COMPONENT / "manifest.json").read_text())
-    assert manifest["version"] == "0.1.2"
+    assert manifest["version"] == "0.1.3"
     readme = (TESTS.parent / "README.md").read_text()
     assert "github.com/fjrtdk/ha-magpie" in readme
     assert "github.com/fjrt/ha-magpie" not in readme

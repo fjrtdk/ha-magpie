@@ -15,7 +15,9 @@ telemetry entities driven by Magpie's own quota and usage endpoints.
   responses, Home Assistant tool/intent calling, Jinja2 system prompt,
   temperature / top_p / max tokens.
 - **AI Task** (`ai_task.magpie_ai_task`): `GENERATE_DATA`, `GENERATE_IMAGE`,
-  `SUPPORT_ATTACHMENTS`.
+  `SUPPORT_ATTACHMENTS`, and on Home Assistant 2027.1+ `EVALUATE` (Settings → AI
+  suggestions → Decisions): typed questions answered by the chat model through one
+  forced tool call, with probabilities checked and normalised by the integration.
 - **Text to speech** (`tts.magpie_speech`) and **speech to text**
   (`stt.magpie_transcription`), using Magpie's `speech` and `transcription`
   models.

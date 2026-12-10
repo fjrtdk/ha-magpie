@@ -30,6 +30,13 @@ from .const import (
     DEFAULT_PROMPT,
     config_entry_value,
 )
+from .decisions import (
+    DECISIONS_SYSTEM_PROMPT,
+    DecisionsError,
+    build_prompt,
+    build_schema,
+    parse_answers,
+)
 from .entity import MagpieEntity
 from .tool_schema import convert_schema
 
@@ -43,6 +50,20 @@ _LOGGER = logging.getLogger(__name__)
 
 STRUCTURE_TOOL_NAME = "structure"
 IMAGE_MIME_TYPE = "image/png"
+# Home Assistant 2027.1 added Decisions ("evaluate") to AI Task. Older versions
+# have neither the feature flag nor the task types, so everything that touches
+# them is guarded by this.
+HAS_EVALUATE = hasattr(AITaskEntityFeature, "EVALUATE") and all(
+    hasattr(ai_task, name)
+    for name in (
+        "EvaluationTask",
+        "EvaluationTaskResult",
+        "NoulAnswer",
+        "ChoiceAnswer",
+        "ScoreAnswer",
+    )
+)
+
 # Model used when the entry does not pin one and the gateway reports no models.
 FALLBACK_CHAT_MODEL = "auto"
 
@@ -67,6 +88,8 @@ class MagpieAITaskEntity(MagpieEntity, ai_task.AITaskEntity):
         | AITaskEntityFeature.GENERATE_IMAGE
         | AITaskEntityFeature.SUPPORT_ATTACHMENTS
     )
+    if HAS_EVALUATE:
+        _attr_supported_features |= AITaskEntityFeature.EVALUATE
 
     def __init__(self, coordinator, entry: MagpieConfigEntry) -> None:
         """Initialize the entity."""
@@ -373,3 +396,86 @@ class MagpieAITaskEntity(MagpieEntity, ai_task.AITaskEntity):
             mime_type=result.content_type,
             model=self.image_model,
         )
+
+    if HAS_EVALUATE:
+
+        async def _async_evaluate(
+            self, task: ai_task.EvaluationTask
+        ) -> ai_task.EvaluationTaskResult:
+            """Answer typed decision questions with the configured chat model."""
+            answers = await self.async_decisions(task)
+            factories = {
+                "noul": lambda a: ai_task.NoulAnswer(noul=a["noul"]),
+                "choice": lambda a: ai_task.ChoiceAnswer(
+                    choice=a["choice"], probabilities=a["probabilities"]
+                ),
+                "score": lambda a: ai_task.ScoreAnswer(
+                    score=a["score"], probabilities=a["probabilities"]
+                ),
+            }
+            return ai_task.EvaluationTaskResult(
+                answers={qid: factories[a["type"]](a) for qid, a in answers.items()}
+            )
+
+    async def async_decisions(self, task: Any) -> dict[str, dict[str, Any]]:
+        """Return validated plain answers for an evaluation task.
+
+        The questions go to the chat model as one forced tool call; the reply is
+        checked and normalised by `decisions.parse_answers`.
+        """
+        questions = dict(task.questions)
+        attachments = list(task.attachments or [])
+        for attachment in attachments:
+            if not (attachment.mime_type or "").startswith("image/"):
+                raise HomeAssistantError(
+                    "Magpie decisions only support image attachments; "
+                    f"received {attachment.mime_type}"
+                )
+        if attachments and not self._supports_vision():
+            raise HomeAssistantError(
+                f"Model {self.vision_model} does not accept image attachments"
+            )
+
+        prompt_text = build_prompt(questions, task.state)
+        user_message = await self._async_user_message(
+            conversation.UserContent(content=prompt_text, attachments=attachments or None),
+            bool(attachments),
+        )
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": DECISIONS_SYSTEM_PROMPT},
+            user_message,
+        ]
+        tool = {
+            "type": "function",
+            "function": {
+                "name": STRUCTURE_TOOL_NAME,
+                "description": "Report the answers to every question.",
+                "parameters": build_schema(questions),
+            },
+        }
+        response = await self.client.async_chat_completion(
+            model=self.vision_model if attachments else self.chat_model,
+            messages=messages,
+            temperature=config_entry_value(self.entry, CONF_TEMPERATURE, None),
+            top_p=config_entry_value(self.entry, CONF_TOP_P, None),
+            max_tokens=config_entry_value(self.entry, CONF_MAX_TOKENS, None),
+            tools=[tool],
+            tool_choice={"type": "function", "function": {"name": STRUCTURE_TOOL_NAME}},
+        )
+
+        choices = response.get("choices") or []
+        if not choices:
+            raise HomeAssistantError("Magpie returned an empty chat response")
+        message = choices[0].get("message") or {}
+        arguments = self._structure_arguments(message)
+        if arguments is None:
+            content = message.get("content")
+            if isinstance(content, str) and content.strip():
+                arguments = content.strip()
+        if arguments is None:
+            raise HomeAssistantError("Magpie did not return the requested decisions")
+
+        try:
+            return parse_answers(arguments, questions)
+        except DecisionsError as err:
+            raise HomeAssistantError(str(err)) from err
