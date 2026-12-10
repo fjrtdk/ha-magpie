@@ -20,7 +20,10 @@ rules:
     comment: aiohttp through async_get_clientsession; no blocking I/O on the loop.
   brands:
     status: todo
-    comment: No brand images have been submitted to home-assistant/brands yet.
+    comment: >-
+      brand/ has a local icon for Home Assistant and for the HACS brands check.
+      The brands rule still asks for a pull request on home-assistant/brands.
+      This custom integration does not open that pull request, so the rule stays todo.
   common-modules:
     status: done
     comment: One coordinator in coordinator.py and one entity base in entity.py.
