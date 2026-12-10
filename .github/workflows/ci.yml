@@ -44,6 +44,3 @@ jobs:
         uses: hacs/action@main
         with:
           category: integration
-          # GitHub's license API reads only the default branch. The MIT file
-          # is in this pull request, so this check cannot pass until main has it.
-          ignore: license
