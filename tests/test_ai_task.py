@@ -10,6 +10,8 @@ from homeassistant.components import ai_task, conversation, image
 from homeassistant.components.ai_task import AITaskEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import llm
+from voluptuous_openapi import UNSUPPORTED
 
 from custom_components.magpie.ai_task import MagpieAITaskEntity, async_setup_entry
 from custom_components.magpie.client import MagpieClient
@@ -199,6 +201,60 @@ async def test_generate_data_structured_returns_json(
     assert parameters["type"] == "object"
     assert set(parameters["properties"]) == {"temperature", "unit"}
     assert set(parameters["required"]) == {"temperature", "unit"}
+
+
+async def test_generate_data_structure_with_unsupported_marker_is_json_safe(
+    hass: HomeAssistant,
+    entity: MagpieAITaskEntity,
+    aioclient_mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """HA 2027's `_Unsupported` marker never reaches the request body."""
+
+    class _Unsupported:
+        """Same class name as probatio's marker."""
+
+    class Opaque:
+        """A schema leaf HA's serializer cannot describe."""
+
+    marker = _Unsupported()
+    monkeypatch.setattr(
+        llm,
+        "selector_serializer",
+        lambda schema: marker if schema is Opaque else UNSUPPORTED,
+    )
+    aioclient_mock.post(
+        CHAT_URL,
+        json=_chat_response(
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "structure",
+                            "arguments": json.dumps({"unit": "C"}),
+                        },
+                    }
+                ],
+            }
+        ),
+    )
+    structure = vol.Schema(
+        {vol.Required("unit"): str, vol.Optional("opaque"): Opaque}
+    )
+    task = ai_task.GenDataTask(name="Weather", instructions="Report", structure=structure)
+    chat_log = _chat_log(hass, conversation.UserContent("Temperature?"))
+
+    result = await entity._async_generate_data(task, chat_log)
+
+    assert result.data == {"unit": "C"}
+    body = _request_body(aioclient_mock)
+    json.dumps(body)
+    parameters = body["tools"][0]["function"]["parameters"]
+    assert "opaque" not in parameters["properties"]
 
 
 async def test_generate_image_returns_decoded_bytes(

@@ -11,8 +11,6 @@ import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from typing import Any, Literal
 
-from voluptuous_openapi import convert
-
 from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import MATCH_ALL
@@ -41,6 +39,7 @@ from .const import (
     config_entry_value,
 )
 from .entity import MagpieEntity
+from .tool_schema import convert_schema
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +72,7 @@ def _format_tool(
     """Format a Home Assistant tool as an OpenAI function schema."""
     tool_spec: dict[str, Any] = {
         "name": tool.name,
-        "parameters": convert(tool.parameters, custom_serializer=custom_serializer),
+        "parameters": convert_schema(tool.parameters, custom_serializer),
     }
     if tool.description:
         tool_spec["description"] = tool.description
