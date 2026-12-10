@@ -1,6 +1,11 @@
 {
   "domain": "magpie",
   "name": "Magpie",
+  "categories": [
+    "ai_voice.ai_models",
+    "ai_voice.voice_assistants",
+    "ai_voice.speech"
+  ],
   "codeowners": [
     "@fjrt"
   ],

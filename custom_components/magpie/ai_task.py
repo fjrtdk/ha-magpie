@@ -82,7 +82,6 @@ class MagpieAITaskEntity(MagpieEntity, ai_task.AITaskEntity):
     """AI Task entity backed by the Magpie gateway."""
 
     _attr_translation_key = "ai_task"
-    _attr_icon = "mdi:robot-happy"
     _attr_supported_features = (
         AITaskEntityFeature.GENERATE_DATA
         | AITaskEntityFeature.GENERATE_IMAGE

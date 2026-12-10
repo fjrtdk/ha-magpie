@@ -108,6 +108,7 @@ async def test_static_sensors(hass: HomeAssistant, setup_magpie: MockConfigEntry
     assert latency is not None
     assert float(latency.state) >= 0
     assert latency.attributes["unit_of_measurement"] == "ms"
+    assert latency.attributes["device_class"] == "duration"
     assert (
         registry.async_get("sensor.magpie_gateway_latency").entity_category
         == "diagnostic"
@@ -117,6 +118,7 @@ async def test_static_sensors(hass: HomeAssistant, setup_magpie: MockConfigEntry
     assert count is not None
     assert int(float(count.state)) == len(models)
     assert count.attributes["chat_models"] == len(chat_models)
+    assert "device_class" not in count.attributes
     assert (
         registry.async_get("sensor.magpie_gateway_model_count").entity_category
         == "diagnostic"
@@ -176,6 +178,7 @@ async def test_usage_sensors(
     assert cost is not None
     assert float(cost.state) == pytest.approx(usage["cost"])
     assert cost.attributes["unit_of_measurement"] == "$"
+    assert cost.attributes["device_class"] == "monetary"
     assert cost.attributes["period"] == "7d"
 
 
