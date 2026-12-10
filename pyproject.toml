@@ -11,7 +11,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ha-magpie"
-version = "0.1.1"
+version = "0.1.2"
 description = "Home Assistant integration for Magpie AI gateway"
 authors = [{name = "fjrt"}]
 requires-python = ">=3.13"
@@ -23,6 +23,8 @@ requires-python = ">=3.13"
 # homeassistant wheel.
 test = [
   "pytest-homeassistant-custom-component",
+  # HA 2027.1 builds LLM tool schemas with probatio.
+  "probatio",
   "ruff",
   # homeassistant.components.tts -> mutagen, ha-ffmpeg
   "mutagen",

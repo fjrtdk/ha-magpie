@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm
 from homeassistant.util.json import json_loads
-from voluptuous_openapi import convert
 
 from .const import (
     CONF_ROUTING_GROUP,
@@ -32,6 +31,7 @@ from .const import (
     config_entry_value,
 )
 from .entity import MagpieEntity
+from .tool_schema import convert_schema
 
 if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -218,9 +218,7 @@ class MagpieAITaskEntity(MagpieEntity, ai_task.AITaskEntity):
             "function": {
                 "name": STRUCTURE_TOOL_NAME,
                 "description": "Use this tool to reply to the user.",
-                "parameters": convert(
-                    structure, custom_serializer=llm.selector_serializer
-                ),
+                "parameters": convert_schema(structure, llm.selector_serializer),
             },
         }
 
